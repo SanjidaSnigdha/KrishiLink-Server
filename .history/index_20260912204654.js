@@ -1,0 +1,31 @@
+const express = require("express");
+const cors = require("cors");
+const { MongoClient, ServerApiVersion } = require("mongodb");
+const app = express();
+const port = process.env.PORT || 3000;
+
+// middleware
+app.use(cors());
+app.use(express.json());
+
+const uri =
+  "mongodb+srv://krishilinkUser:XR7c9rslwXffqnub@cluster0.cdjooie.mongodb.net/?appName=Cluster0";
+
+  const client = new MongoClient(uri, {
+    serverApi: {
+      version: ServerApiVersion.v1,
+      strict: true,
+      deprecation
+    }
+  })
+app.get("/", (req, res) => {
+  res.send("Smart server is running");
+});
+
+async function run(){
+
+}
+
+app.listen(port, () => {
+  console.log(`Smart server is running on port: ${port}`);
+});
