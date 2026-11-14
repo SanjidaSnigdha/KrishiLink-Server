@@ -28,18 +28,36 @@ async function run() {
 
     const db = client.db("krishi_link");
     const cropsCollection = db.collection("crops");
+    const bidsCollection = db.collection("bids");
+    const postsCollection = db.collection("posts");
+    const usersCollection = db.collection("users");
 
-    // GET API
+    // Crops related API
 
     app.get("/crops", async (req, res) => {
-      const cursor = cropsCollection.find();
+      // const projectFields = { _id: 0, type: 1 };
+
+      console.log(req.query);
+      const email = req.query.email;
+      const query = {};
+      if (email) {
+        query.email = email;
+      }
+
+      const cursor = cropsCollection.find(query);
+      const result = await cursor.toArray();
+      res.send(result);
+    });
+
+    app.get("/latest-crops", async (req, res) => {
+      const cursor = cropsCollection.find().sort({ pricePerUnit: 1 });
       const result = await cursor.toArray();
       res.send(result);
     });
 
     app.get("/crops/:id", async (req, res) => {
       const id = req.params.id;
-      const query = { _id: new ObjectId(id) };
+      const query = { _id: id };
       const result = await cropsCollection.findOne(query);
       res.send(result);
     });
@@ -71,6 +89,67 @@ async function run() {
       const id = req.params.id;
       const query = { _id: new ObjectId(id) };
       const result = await cropsCollection.deleteOne(query);
+      res.send(result);
+    });
+
+    // bids related apis
+    app.get("/bids", async (req, res) => {
+      const email = req.query.email;
+      const query = {};
+      if (email) {
+        query.authorEmail = email;
+      }
+      const cursor = bidsCollection.find(query);
+      const result = await cursor.toArray();
+      res.send(result);
+    });
+
+    app.get("/crops/bids/:cropId", async (req, res) => {
+      const cropId = req.params.cropId;
+      const query = { crops: cropId };
+      const cursor = bidsCollection.find(query).sort({ bid_price: -1 });
+      const result = await cursor.toArray();
+      res.send(result);
+    });
+
+    app.post("/bids", async (req, res) => {
+      const newPost = req.body;
+      const result = await bidsCollection.insertOne(newPost);
+      res.send(result);
+    });
+
+    // USERS API
+    app.post("/users", async (req, res) => {
+      const newUser = req.body;
+
+      const email = req.body.email;
+      const query = { email: email };
+      const existingUser = await usersCollection.findOne(query);
+      if (existingUser) {
+        res.send({
+          message: "user already exists.do not need to insert again",
+        });
+      } else {
+        const result = await usersCollection.insertOne(newUser);
+        res.send(result);
+      }
+    });
+
+    // posts related apis
+    app.get("/posts", async (req, res) => {
+      const email = req.query.email;
+      const query = {};
+      if (email) {
+        query.authorEmail = email;
+      }
+      const cursor = postsCollection.find(query);
+      const result = await cursor.toArray();
+      res.send(result);
+    });
+
+    app.post("/posts", async (req, res) => {
+      const newPost = req.body;
+      const result = await postsCollection.insertOne(newPost);
       res.send(result);
     });
 
