@@ -1,5 +1,6 @@
 const express = require("express");
 const cors = require("cors");
+require("dotenv").config();
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 const app = express();
 const port = process.env.PORT || 3000;
@@ -8,9 +9,7 @@ const port = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
-const uri =
-  "mongodb+srv://krishilinkUser:XR7c9rslwXffqnub@cluster0.cdjooie.mongodb.net/?appName=Cluster0";
-
+const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.cdjooie.mongodb.net/?appName=Cluster0`;
 const client = new MongoClient(uri, {
   serverApi: {
     version: ServerApiVersion.v1,
@@ -93,16 +92,16 @@ async function run() {
     });
 
     // bids related apis
-    app.get("/bids", async (req, res) => {
-      const email = req.query.email;
-      const query = {};
-      if (email) {
-        query.authorEmail = email;
-      }
-      const cursor = bidsCollection.find(query);
-      const result = await cursor.toArray();
-      res.send(result);
-    });
+    // app.get("/bids", async (req, res) => {
+    //   const email = req.query.email;
+    //   const query = {};
+    //   if (email) {
+    //     query.authorEmail = email;
+    //   }
+    //   const cursor = bidsCollection.find(query);
+    //   const result = await cursor.toArray();
+    //   res.send(result);
+    // });
 
     app.get("/crops/bids/:cropId", async (req, res) => {
       const cropId = req.params.cropId;
@@ -112,9 +111,44 @@ async function run() {
       res.send(result);
     });
 
+    // app.get("/bids", async (req, res) => {
+    //   const query = {};
+    //   if (query.email) {
+    //     query.buyer_email = email;
+    //   }
+
+    //   const cursor = bidsCollection.find(query);
+    //   const result = await cursor.toArray();
+    //   res.send(result);
+    // });
+
+    app.get("/bids", async (req, res) => {
+      const email = req.query.email;
+
+      const query = {
+        buyer_email: email,
+      };
+
+      console.log("Email:", email);
+      console.log("Query:", query);
+
+      const result = await bidsCollection.find(query).toArray();
+
+      res.send(result);
+    });
+
     app.post("/bids", async (req, res) => {
       const newPost = req.body;
+      console.log("Received bid:", newPost);
+
       const result = await bidsCollection.insertOne(newPost);
+      res.send(result);
+    });
+
+    app.delete("/bids/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const result = await bidsCollection.deleteOne(query);
       res.send(result);
     });
 
