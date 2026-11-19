@@ -92,16 +92,6 @@ async function run() {
     });
 
     // bids related apis
-    // app.get("/bids", async (req, res) => {
-    //   const email = req.query.email;
-    //   const query = {};
-    //   if (email) {
-    //     query.authorEmail = email;
-    //   }
-    //   const cursor = bidsCollection.find(query);
-    //   const result = await cursor.toArray();
-    //   res.send(result);
-    // });
 
     app.get("/crops/bids/:cropId", async (req, res) => {
       const cropId = req.params.cropId;
@@ -111,18 +101,9 @@ async function run() {
       res.send(result);
     });
 
-    // app.get("/bids", async (req, res) => {
-    //   const query = {};
-    //   if (query.email) {
-    //     query.buyer_email = email;
-    //   }
-
-    //   const cursor = bidsCollection.find(query);
-    //   const result = await cursor.toArray();
-    //   res.send(result);
-    // });
-
     app.get("/bids", async (req, res) => {
+      console.log("headers", req.headers);
+
       const email = req.query.email;
 
       const query = {
