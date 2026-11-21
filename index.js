@@ -1,13 +1,70 @@
 const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
+const jwt = require("jsonwebtoken");
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 const app = express();
+const admin = require("firebase-admin");
+
 const port = process.env.PORT || 3000;
+
+const serviceAccount = require("./krishilink-fcf59-firebase-adminsdk-fbsvc-e9d218c0a5.json");
+
+admin.initializeApp({
+  credential: admin.credential.cert(serviceAccount),
+});
 
 // middleware
 app.use(cors());
 app.use(express.json());
+
+const logger = (req, res, next) => {
+  console.log("logging info");
+  next();
+};
+
+const verifyFirebaseToken = async (req, res, next) => {
+  console.log("in the verify middleware", req.headers.authorization);
+  if (!req.headers.authorization) {
+    // do not allow to go
+    return res.status(401).send({ message: "unauthorized access" });
+  }
+  const token = req.headers.authorization.split(" ")[1];
+  if (!token) {
+    return res.status(401).send({ message: "unauthorized access" });
+  }
+  // verify token
+
+  try {
+    const userInfo = await admin.auth().verifyIdToken(token);
+    req.token_email = userInfo.email;
+    console.log("after token validation", userInfo);
+    next();
+  } catch {
+    return res.status(401).send({ message: "unauthorized access" });
+  }
+};
+
+const verifyJWTToken = async (req, res, next) => {
+  const authorization = req.headers.authorization;
+  if (!authorization) {
+    return res.status(401).send({ message: "unauthorized access" });
+  }
+  const token = authorization.split(" ")[1];
+  if (!token) {
+    return res.status(401).send({ message: "unauthorized access" });
+  }
+
+  // verify token
+  try {
+    const decoded = await admin.auth().verifyIdToken(token);
+    console.log("after decode token", decoded);
+    req.token_email = decoded.email;
+    next();
+  } catch {
+    return res.status(401).send({ message: "unauthorized access" });
+  }
+};
 
 const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.cdjooie.mongodb.net/?appName=Cluster0`;
 const client = new MongoClient(uri, {
@@ -93,7 +150,7 @@ async function run() {
 
     // bids related apis
 
-    app.get("/crops/bids/:cropId", async (req, res) => {
+    app.get("/crops/bids/:cropId", verifyFirebaseToken, async (req, res) => {
       const cropId = req.params.cropId;
       const query = { crops: cropId };
       const cursor = bidsCollection.find(query).sort({ bid_price: -1 });
@@ -101,14 +158,17 @@ async function run() {
       res.send(result);
     });
 
-    app.get("/bids", async (req, res) => {
-      console.log("headers", req.headers);
+    app.get("/bids", logger, verifyFirebaseToken, async (req, res) => {
+      console.log("headers", req);
 
       const email = req.query.email;
 
       const query = {
         buyer_email: email,
       };
+      if (email !== req.token_email) {
+        return res.status(403).send({ message: "forbidden access" });
+      }
 
       console.log("Email:", email);
       console.log("Query:", query);
@@ -131,6 +191,15 @@ async function run() {
       const query = { _id: new ObjectId(id) };
       const result = await bidsCollection.deleteOne(query);
       res.send(result);
+    });
+
+    // jwt related apis
+    app.post("/getToken", (req, res) => {
+      const loggedUser = req.body;
+      const token = jwt.sign(loggedUser, process.env.JWT_SECRET, {
+        expiresIn: "1h",
+      });
+      res.send({ token: token });
     });
 
     // USERS API
