@@ -50,7 +50,12 @@ const verifyFirebaseToken = async (req, res, next) => {
   }
 };
 
-const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.cdjooie.mongodb.net/?appName=Cluster0`;
+const uri = process.env.MONGODB_URI || (process.env.DB_USER && process.env.DB_PASS
+  ? `mongodb+srv://${encodeURIComponent(process.env.DB_USER)}:${encodeURIComponent(process.env.DB_PASS)}@cluster0.cdjooie.mongodb.net/?appName=Cluster0`
+  : null);
+if (!uri) {
+  throw new Error("Set MONGODB_URI or both DB_USER and DB_PASS environment variables.");
+}
 const client = new MongoClient(uri, {
   serverApi: {
     version: ServerApiVersion.v1,
@@ -353,8 +358,17 @@ async function run() {
       res.send(result);
     });
 
-    app.post("/posts", async (req, res) => {
-      const newPost = req.body;
+    app.post("/posts", verifyFirebaseToken, async (req, res) => {
+      const newPost = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+        ? { ...req.body }
+        : null;
+      if (!newPost) {
+        return res.status(400).send({ message: "A valid post body is required." });
+      }
+      // Never trust a client-supplied author identity.
+      newPost.authorEmail = req.token_email;
+      newPost.authorName = req.token_name || req.token_email;
+      newPost.createdAt = new Date();
       const result = await postsCollection.insertOne(newPost);
       res.send(result);
     });
