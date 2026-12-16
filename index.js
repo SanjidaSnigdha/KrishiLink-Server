@@ -10,11 +10,20 @@ const port = process.env.PORT || 3000;
 // 120 minutes = 2 hours. Set AUCTION_MINUTES=2 in .env to test quickly.
 const AUCTION_MINUTES = Number(process.env.AUCTION_MINUTES) || 120;
 
-const serviceAccount = require("./krishilink-fcf59-firebase-adminsdk-fbsvc-e9d218c0a5.json");
-
-admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount),
-});
+// Credentials are supplied by the hosting environment, never committed to Git.
+const firebaseServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+if (firebaseServiceAccount) {
+  let credentials;
+  try {
+    credentials = JSON.parse(firebaseServiceAccount);
+  } catch {
+    throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON must contain valid JSON.");
+  }
+  admin.initializeApp({ credential: admin.credential.cert(credentials) });
+} else {
+  // Supports GOOGLE_APPLICATION_CREDENTIALS or a hosting platform identity.
+  admin.initializeApp({ credential: admin.credential.applicationDefault() });
+}
 
 // middleware
 app.use(cors({ exposedHeaders: ["X-Server-Time"] }));
